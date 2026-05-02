@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FREE FIRE PRO - MOAMARI</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; touch-action: none; color: white; user-select: none; }
+        
+        /* واجهة البداية */
+        #lobby { position: fixed; width: 100%; height: 100%; background: radial-gradient(circle, #1a1a2e, #000); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .btn-start { background: #f1c40f; color: #000; padding: 20px 60px; font-size: 30px; font-weight: bold; border: none; border-radius: 15px; cursor: pointer; box-shadow: 0 0 20px #f1c40f; }
+
+        /* الأزرار الجانبية */
+        .side-bar { position: fixed; right: 15px; top: 15%; z-index: 110; display: flex; flex-direction: column; gap: 15px; }
+        .side-btn { width: 75px; height: 75px; background: rgba(0,0,0,0.8); border: 2px solid #00f3ff; border-radius: 15px; color: #00f3ff; font-weight: bold; cursor: pointer; font-size: 12px; }
+
+        /* الواجهات المنبثقة */
+        .win { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 85%; background: #111; border: 3px solid #f1c40f; border-radius: 20px; z-index: 200; padding: 20px; text-align: center; }
+        .win button { padding: 12px; margin: 5px; width: 40%; background: #222; color: white; border: 1px solid #f1c40f; border-radius: 10px; cursor: pointer; }
+
+        /* الجويستيك وزر الضرب */
+        #joy-zone { position: fixed; left: 40px; bottom: 40px; width: 120px; height: 120px; background: rgba(255,255,255,0.1); border: 2px solid #fff; border-radius: 50%; z-index: 110; }
+        #stick { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; background: #fff; border-radius: 50%; }
+        #fire { position: fixed; right: 40px; bottom: 60px; width: 100px; height: 100px; background: rgba(255,0,0,0.4); border: 4px solid #fff; border-radius: 50%; z-index: 110; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+    </style>
+</head>
+<body>
+
+<div id="lobby">
+    <h1 style="color:#f1c40f; text-shadow: 0 0 15px #f1c40f;">تحديث الـ 500 غرض 🚀</h1>
+    <button class="btn-start" onclick="startGame()">START / ابدأ</button>
+</div>
+
+<div class="side-bar">
+    <button class="side-btn" onclick="openWin('shop-win')">🛒<br>المتجر</button>
+    <button class="side-btn" onclick="dance()">🕺<br>رقصة</button>
+    <button class="side-btn" onclick="openWin('code-win')">🎁<br>أكواد</button>
+</div>
+
+<div id="shop-win" class="win">
+    <h2>متجر السكنات</h2>
+    <button onclick="setSkin(0x00f3ff)">نيون 🔵</button>
+    <button onclick="setSkin(0xff4757)">نار 🔴</button>
+    <button onclick="setSkin(0xffffff)">أبيض ⚪</button>
+    <button onclick="setSkin(0xf1c40f)">ذهب 🟡</button>
+    <button onclick="openWin('shop-win')" style="background:red; width:90%">إغلاق</button>
+</div>
+
+<div id="code-win" class="win">
+    <h2>شحن جواهر</h2>
+    <input type="text" id="code-in" placeholder="ادخل الكود هنا" style="width:80%; padding:10px; margin-bottom:10px; background:#000; color:gold; border:1px solid gold;">
+    <button onclick="redeem()" style="width:90%">شحن الآن 💎</button>
+    <button onclick="openWin('code-win')" style="background:red; width:90%">إغلاق</button>
+</div>
+
+<div id="joy-zone"><div id="stick"></div></div>
+<div id="fire">🔫</div>
+
+<script>
+    let inGame = false, gems = 1000;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050510);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // إضاءة قوية جداً لرؤية السكن
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+    sun.position.set(10, 20, 10);
+    scene.add(sun);
+
+    // اللاعب (السكن)
+    const player = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1, 4, 12), new THREE.MeshStandardMaterial({color: 0xffffff}));
+    player.position.y = 1;
+    scene.add(player);
+
+    // العقاب: إضافة 500 غرض في الخريطة
+    for(let i=0; i<500; i++) {
+        const type = Math.random();
+        let geo, col = Math.random() * 0xffffff;
+        if(type < 0.3) geo = new THREE.BoxGeometry(2, 1, 4); // سيارات
+        else if(type < 0.6) geo = new THREE.CylinderGeometry(0.7, 0.7, 2); // براميل
+        else geo = new THREE.BoxGeometry(1.5, Math.random()*8 + 1, 1.5); // أعمدة
+        
+        const obj = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: col}));
+        obj.position.set(Math.random()*800-400, 0.5, Math.random()*800-400);
+        scene.add(obj);
+    }
+
+    camera.position.set(0, 8, 15);
+
+    function startGame() { document.getElementById('lobby').style.display = 'none'; inGame = true; }
+    function openWin(id) { let w = document.getElementById(id); w.style.display = w.style.display === 'block' ? 'none' : 'block'; }
+    function setSkin(c) { player.material.color.setHex(c); alert("تم تغيير السكن!"); }
+    function dance() { player.position.y += 2; setTimeout(()=>player.position.y=1, 200); }
+    function redeem() {
+        if(document.getElementById('code-in').value.toUpperCase() === "MOHAMMAD") {
+            alert("تم شحن 1000 جوهرة! 💎");
+            document.getElementById('code-in').value = "";
+        } else { alert("الكود خطأ!"); }
+    }
+
+    // نظام الحركة
+    let moveDir = { x: 0, z: 0 };
+    const joy = document.getElementById('joy-zone'), stk = document.getElementById('stick');
+    joy.addEventListener('touchmove', (e) => {
+        const t = e.touches[0], r = joy.getBoundingClientRect();
+        const dx = t.clientX - (r.left + 60), dz = t.clientY - (r.top + 60);
+        const d = Math.min(Math.sqrt(dx*dx + dz*dz), 40);
+        const a = Math.atan2(dz, dx);
+        stk.style.transform = `translate(${Math.cos(a)*d}px, ${Math.sin(a)*d}px)`;
+        moveDir = { x: Math.cos(a)*(d/40), z: Math.sin(a)*(d/40) };
+    });
+    joy.addEventListener('touchend', () => { stk.style.transform = `translate(0,0)`; moveDir = {x:0, z:0}; });
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if(inGame) {
+            player.position.x += moveDir.x * 0.4;
+            player.position.z += moveDir.z * 0.4;
+            if(moveDir.x !== 0) player.rotation.y = Math.atan2(-moveDir.x, -moveDir.z);
+            camera.position.lerp(new THREE.Vector3(player.position.x, 8, player.position.z + 15), 0.1);
+            camera.lookAt(player.position);
+        }
+        renderer.render(scene, camera);
+    }
+    animate();
+</script>
+</body>
+</html>
